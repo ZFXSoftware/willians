@@ -27,8 +27,14 @@ module Marketplace
       PAUSA_PADRAO = 0.4
 
       def initialize(tenant:, platform_account:, client: nil, limite: LOTE_PADRAO,
-                     pausa: PAUSA_PADRAO, dry_run: true)
+                     pausa: PAUSA_PADRAO, dry_run: true, desde: nil)
         @tenant = tenant
+
+        # Piso de data da nota (a do envio). Só o ciclo automático passa: ele
+        # importa apenas o que é recente e está depois do marco do OMIE, para
+        # nunca despejar histórico em título sem ninguém decidir. O rake manual
+        # não passa, e continua com a trava de confirmação.
+        @desde = desde
 
         @platform_account = platform_account
 
@@ -127,10 +133,16 @@ module Marketplace
       # o Mercado Livre afirmou que existe nota para aquele envio. É exatamente
       # a população que o Tiny não tem.
       def pendentes
-        ReceivableUnit
+        fila = ReceivableUnit
           .where(tenant_id: tenant.id, platform_account_id: platform_account.id, invoice_id: nil)
           .joins(:order)
           .where("jsonb_typeof(orders.metadata->'nota_do_envio') = 'object'")
+
+        # Data ISO em texto compara certo como texto; sem data, fica de fora —
+        # na dúvida, o ciclo não importa e o rake manual resolve.
+        fila = fila.where("left(orders.metadata->'nota_do_envio'->>'data', 10) >= ?", desde.to_date.iso8601) if desde
+
+        fila
           # A nota que JÁ está no nosso banco não precisa de chamada de API.
           #
           # Numa leva de 40, vinte e sete eram notas que já tínhamos: o
@@ -176,7 +188,7 @@ module Marketplace
 
       private
 
-      attr_reader :tenant, :platform_account, :limite, :pausa, :dry_run
+      attr_reader :tenant, :platform_account, :limite, :pausa, :dry_run, :desde
 
       def client
         @client ||= OrdersClient.new(

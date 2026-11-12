@@ -287,6 +287,43 @@ module Marketplace
       assert_equal "107.312.566-11", nota.metadata["comprador_documento"]
     end
 
+    test "com piso de data, nota anterior ao piso fica fora da fila" do
+      @pedido.update!(metadata: @pedido.metadata.merge(
+        "nota_do_envio" => { "numero" => "42289", "serie" => "2", "data" => "2026-08-06T21:23:10Z" }
+      ))
+
+      servico = MercadoLivre::NotaFiscal.new(
+        tenant: @tenant, platform_account: @conta, client: MlFalso.new(resposta),
+        pausa: 0, dry_run: false, desde: Date.new(2026, 8, 7)
+      )
+
+      assert_equal 0, servico.quantas_faltam
+      assert_equal 0, servico.call[:criada]
+      assert_equal 0, Invoice.where(tenant_id: @tenant.id).count
+    end
+
+    test "com piso de data, nota a partir do piso é importada" do
+      @pedido.update!(metadata: @pedido.metadata.merge(
+        "nota_do_envio" => { "numero" => "42289", "serie" => "2", "data" => "2026-08-06T21:23:10Z" }
+      ))
+
+      servico = MercadoLivre::NotaFiscal.new(
+        tenant: @tenant, platform_account: @conta, client: MlFalso.new(resposta),
+        pausa: 0, dry_run: false, desde: Date.new(2026, 8, 6)
+      )
+
+      assert_equal 1, servico.call[:criada]
+    end
+
+    test "com piso de data, envio sem data fica de fora" do
+      servico = MercadoLivre::NotaFiscal.new(
+        tenant: @tenant, platform_account: @conta, client: MlFalso.new(resposta),
+        pausa: 0, dry_run: false, desde: Date.new(2026, 8, 1)
+      )
+
+      assert_equal 0, servico.quantas_faltam
+    end
+
     test "simulação não grava" do
       resumo = importar(MlFalso.new(resposta), dry_run: true)
 

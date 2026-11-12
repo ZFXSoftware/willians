@@ -209,10 +209,37 @@ module Marketplace
       # CHAMADA de API; o pareamento local é de graça e o nosso banco muda a
       # cada importação do Tiny.
       perguntadas.merge(
-        religadas: MercadoLivre::ReligarPeloEnvio.new(tenant: conta.tenant, dry_run: false).call
+        religadas: MercadoLivre::ReligarPeloEnvio.new(tenant: conta.tenant, dry_run: false).call,
+        emitidas_pelo_ml: importar_notas_emitidas(conta)
       )
     rescue StandardError => e
       Rails.logger.error "#{LOG_PREFIX} conta ##{conta.id}: nota do envio falhou: #{e.message}"
+
+      { erro: e.message }
+    end
+
+    # Traz a nota que o próprio Mercado Livre emitiu e o Tiny não conhece.
+    #
+    # Antes só o rake fazia isso, então a venda ficava sem nota até alguém
+    # lembrar de rodá-lo. No ciclo valem duas travas: sem o marco do OMIE o
+    # envio automático está desligado e nada é importado; e só entra nota
+    # recente (a mesma janela da rotina fiscal) e posterior ao marco, para o
+    # ciclo nunca transformar histórico em título. O atraso fica para o rake.
+    def importar_notas_emitidas(conta)
+      marco = Current.with_tenant(conta.tenant) do
+        Integracoes::Config.get("omie", :envio_a_partir_de, tenant: conta.tenant).presence&.to_date
+      end
+
+      return { ignorada: "sem marco do OMIE" } if marco.blank?
+
+      desde = [ marco, Date.current - Fiscal::RotinaDeNotas::JANELA_PADRAO_DIAS ].max
+
+      MercadoLivre::NotaFiscal
+        .new(tenant: conta.tenant, platform_account: conta, dry_run: false, desde: desde)
+        .call
+        .except(:exemplos)
+    rescue StandardError => e
+      Rails.logger.error "#{LOG_PREFIX} conta ##{conta.id}: notas emitidas pelo ML falharam: #{e.message}"
 
       { erro: e.message }
     end
