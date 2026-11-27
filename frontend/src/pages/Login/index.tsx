@@ -30,7 +30,7 @@ export default function Login() {
   return (
     <div className="login-container">
       <form onSubmit={handleLogin} className="login-card">
-        <h1 className="login-title">Willians</h1>
+        <h1 className="login-title">ConciliaCash</h1>
 
         {error && <div className="login-error">{error}</div>}
 

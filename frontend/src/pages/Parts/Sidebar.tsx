@@ -126,7 +126,7 @@ export default function Sidebar() {
 
           <div>
             <h1 className="text-xl font-semibold tracking-tight text-white">
-              Willians
+              ConciliaCash
             </h1>
 
             <p className="text-sm text-zinc-400 mt-1">

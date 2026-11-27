@@ -947,7 +947,7 @@ function NotasFiscaisCard({
           <p className="text-sm text-zinc-400 mt-1 max-w-2xl">
             É a nota que traz o número do pedido do marketplace e o número da NF
             — a chave que liga o repasse ao título do OMIE. Importar aqui grava
-            só no Willians; enviar ao OMIE é outro passo.
+            só no ConciliaCash; enviar ao OMIE é outro passo.
           </p>
         </div>
 
