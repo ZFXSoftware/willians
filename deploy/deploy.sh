@@ -381,7 +381,9 @@ sites_que_atendem() {
 
   [[ -d "$dir" ]] || dir=/etc/nginx/conf.d
 
-  grep -lE "server_name[^;]*\b${dominio//./\\.}\b" "$dir"/* 2>/dev/null \
+  # `|| true`: numa máquina sem instalação anterior o grep não acha nada e sai
+  # com 1; com `pipefail`, isso matava o publicar e o trocar no meio.
+  { grep -lE "server_name[^;]*\b${dominio//./\\.}\b" "$dir"/* 2>/dev/null || true; } \
     | while read -r arquivo; do
         [[ "$(basename "$arquivo")" == "$SITE_NOVO"* ]] || basename "$arquivo"
       done
